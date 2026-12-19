@@ -174,6 +174,9 @@ package and the command stay `autoxgb`.
   Template descriptions no longer claim regulatory or HIPAA compliance.
 - Multiplicative STL decomposition fits on the log scale and returns positive
   seasonal factors instead of additive components; non-positive data is rejected (#176).
+- `TemporalMetrics` converts list inputs to arrays like array and Series inputs,
+  so `mape` no longer returns a wrong value and the other metrics no longer
+  crash on lists; mismatched `y_true`/`y_pred` lengths raise `ValueError` (#178).
 - `HolidayCalendar` raises `ValueError` naming the country for an unsupported country
   code instead of silently using US holidays. Without the `holidays` package only `"US"`
   falls back to the built-in US holidays; other countries raise an error saying to
