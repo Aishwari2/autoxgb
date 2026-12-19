@@ -153,6 +153,8 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- Multiplicative STL decomposition fits on the log scale and returns positive
+  seasonal factors instead of additive components; non-positive data is rejected (#176).
 - `HolidayCalendar` raises `ValueError` naming the country for an unsupported country
   code instead of silently using US holidays. Without the `holidays` package only `"US"`
   falls back to the built-in US holidays; other countries raise an error saying to
