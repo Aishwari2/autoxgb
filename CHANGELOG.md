@@ -155,6 +155,10 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- `AutoEncoder` applies its low-cardinality categorical rule to every numeric dtype
+  (all integer and float widths, including nullable `Int*`/`Float*`), not only
+  `int64`, `int32`, `float64` and `float32`, so encoding no longer depends on how a
+  column was stored (#192).
 - `AutoEncoder.transform`, `predict` and `predict_proba` now list all missing input
   columns before scoring, matching `monitor`. Extra columns are still ignored (#190).
 - `AutoXGBTrainer` now rejects invalid `task`, `n_trials` and `test_size` values before
