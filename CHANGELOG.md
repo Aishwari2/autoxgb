@@ -157,6 +157,10 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- `PerformanceMonitor` raises `ValueError` when it is created with a `task_type`
+  other than `"classification"` or `"regression"`, or with a negative or
+  non-finite `degradation_threshold`, instead of silently computing the wrong
+  metrics (#239).
 - `ModelRegistry.register_model` and `promote_model` now reject unsupported stage
   names before registry metadata or model files are changed (#228).
 - Temporal forecast metrics, including `calculate_all`, raise `ValueError` when
