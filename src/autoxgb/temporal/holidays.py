@@ -200,6 +200,8 @@ class HolidayCalendar:
         elif isinstance(date, datetime):
             date = date.date()
 
+        if not (min(self.years) <= date.year <= max(self.years)):
+            self._ensure_years_covered(pd.DatetimeIndex([date]))
         return date in self._holiday_dates
 
     def is_custom_event(self, date: Union[str, datetime, pd.Timestamp, Date]) -> bool:

@@ -157,6 +157,8 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- `HolidayCalendar.is_holiday` now checks holidays outside the calendar's
+  initial year range (#213).
 - `WalkForwardValidator.validate` and `cross_val_score` now raise a `ValueError`
   naming the required and actual row counts when the data is too short for one
   fold, instead of an sklearn error about empty arrays (#219).
