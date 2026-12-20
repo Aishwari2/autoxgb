@@ -162,6 +162,7 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- AutoLagSelector's no-significant-lag fallback respects max_lags instead of returning lags 2, 3 or the seasonal period above it (#277).
 - `TemporalForecaster.predict` raises `ValueError` when a model fitted with
   exogenous columns receives missing, too-short or misnamed `exog_future` values,
   instead of silently forecasting with missing inputs.
