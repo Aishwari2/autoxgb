@@ -157,6 +157,9 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- `AutoLagSelector.fit` clears stored ACF and PACF values at the start of each
+  fit, so `get_acf_values()` and `get_pacf_values()` return `None` after
+  refitting on short or all-missing data (#253).
 - `NotificationService` rejects an unknown channel name when it is created, instead of silently never sending on it (#252).
 - `DriftDetector` validates `categorical_method`, `numerical_method` and
   `significance_level` when it is created, so a misspelt method or an
