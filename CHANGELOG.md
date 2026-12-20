@@ -226,6 +226,8 @@ package and the command stay `autoxgb`.
 - `PerformanceMonitor._check_degradation` scales the change by `abs(baseline)`, so a
   negative `r2` baseline no longer flips the verdict and a zero baseline no longer raises
   `ZeroDivisionError`; non-numeric metric entries are skipped (#204).
+- `RetrainingWorkflow.retrain` records the replay timestamp in its history and
+  schedule. Both retraining and trigger checks reject backwards timestamps (#201).
 - `RetrainingWorkflow` averages only the numeric `change_pct` values and reports a
   zero-baseline alert when none are left, instead of raising on the all-`None` column (#204).
 - `RetrainingWorkflow` now rejects unknown strategies, negative or non-finite
