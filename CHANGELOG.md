@@ -273,6 +273,7 @@ package and the command stay `autoxgb`.
 - Importing `autoxgb.api.server` no longer creates `data/autoxgb.db` as a side effect.
 - **Categorical chi-square drift detection missed shifts when sample sizes differed** (#28).
   It now compares unequal sample sizes instead of silently reporting no drift.
+- `HolidayCalendar._days_since_last_holiday` now measures from the most recent past holiday instead of the earliest one, so `days_since_last_holiday` is correct for calendars with several holidays (#162).
 
 ### Changed
 - Categorical PSI in `DriftDetector` documents its 0.10 and 0.25 bands and is
