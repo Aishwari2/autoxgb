@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
+import numpy as np
 import pandas as pd
 
 
@@ -127,7 +128,10 @@ class ModelRegistry:
             "model_path": str(dest_path),
             "registered_at": timestamp.isoformat(),
             "stage": stage,
-            "metrics": metrics or {},
+            "metrics": {
+                name: value.item() if isinstance(value, (np.integer, np.floating)) else value
+                for name, value in (metrics or {}).items()
+            },
             "metadata": metadata or {},
         }
 
@@ -293,14 +297,17 @@ class ModelRegistry:
         for metric in all_metrics:
             val1 = metrics1.get(metric)
             val2 = metrics2.get(metric)
+            comparable = all(
+                isinstance(value, (int, float)) and not isinstance(value, bool)
+                for value in (val1, val2)
+            )
+            diff = val2 - val1 if comparable else None
 
             comparison["metrics_comparison"][metric] = {
                 "version1": val1,
                 "version2": val2,
-                "diff": val2 - val1 if (val1 and val2) else None,
-                "pct_change": (
-                    ((val2 - val1) / val1 * 100) if (val1 and val2 and val1 != 0) else None
-                ),
+                "diff": diff,
+                "pct_change": diff / val1 * 100 if diff is not None and val1 != 0 else None,
             }
 
         return comparison
