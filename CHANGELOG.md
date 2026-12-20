@@ -167,6 +167,7 @@ package and the command stay `autoxgb`.
   source-map-js). Code is reformatted for black 26's stable style.
 
 ### Fixed
+- ModelEvaluator accepts string class labels (#298).
 
 - DatasetDiagnostics keeps the sign of target correlations (#296).
 - CI workflows pin third-party actions to immutable commit SHAs and add an
