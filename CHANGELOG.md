@@ -157,6 +157,8 @@ package and the command stay `autoxgb`.
   origin, and `AUTOXGB_ALLOWED_HOSTS` to change the Host check. A wildcard origin is refused.
 
 ### Fixed
+- Temporal forecast metrics, including `calculate_all`, raise `ValueError` when
+  both the actual and predicted series are empty (#235).
 - `PerformanceMonitor` marks a batch whose metrics fail to compute as degraded and
   records the error in its alerts, instead of reporting it as healthy (#240).
 - `HolidayCalendar.get_holidays_in_range` raises `ValueError` naming both dates
