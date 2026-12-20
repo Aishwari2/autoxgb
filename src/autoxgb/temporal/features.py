@@ -80,6 +80,10 @@ class AutoTemporalFeatures:
         """Use the legacy internal aliases for modern pandas frequencies."""
         return {"h": "H", "min": "T", "s": "S"}.get(self.frequency, self.frequency)
 
+    @property
+    def _intraday(self) -> bool:
+        return self._frequency_alias in ("H", "T", "S")
+
     def analyze(self, data: pd.DataFrame) -> Dict[str, Any]:
         """Analyze time-series characteristics.
 
@@ -283,7 +287,7 @@ class AutoTemporalFeatures:
         df["is_year_end"] = ts.dt.is_year_end.astype(int)
 
         # Hour and minute for intraday data
-        if self._frequency_alias in ["H", "T", "S"]:
+        if self._intraday:
             df["hour"] = ts.dt.hour
             df["minute"] = ts.dt.minute
 
@@ -309,7 +313,7 @@ class AutoTemporalFeatures:
             df["day_of_year_cos"] = np.cos(2 * np.pi * df["day_of_year"] / 365.25)
 
         # Hour (0-23) for intraday data
-        if "hour" in df.columns:
+        if self._intraday:
             df["hour_sin"] = np.sin(2 * np.pi * df["hour"] / 24)
             df["hour_cos"] = np.cos(2 * np.pi * df["hour"] / 24)
 
@@ -363,6 +367,8 @@ class AutoTemporalFeatures:
                 "is_year_end",
             ]
         )
+        if self._intraday:
+            feature_names.extend(["hour", "minute"])
 
         # Cyclical features
         feature_names.extend(
@@ -375,6 +381,8 @@ class AutoTemporalFeatures:
                 "day_of_year_cos",
             ]
         )
+        if self._intraday:
+            feature_names.extend(["hour_sin", "hour_cos"])
 
         # Holiday features
         if self.include_holidays:

@@ -271,6 +271,8 @@ package and the command stay `autoxgb`.
   dates with an error identifying the event (#172).
 - `WalkForwardValidator` rejects invalid numeric fold arguments at construction,
   preventing hangs and empty training or test windows (#170).
+- `AutoTemporalFeatures.get_feature_names` includes intraday time features, and
+  short series now produce all three advertised exponential moving averages (#195).
 - Temporal features recognise pandas intraday frequency aliases `h`, `min` and `s`
   alongside legacy aliases when generating calendar features and selecting default periods (#169).
 - `TimeSeriesSplitter` rejects invalid `n_splits` and `test_size` values at
