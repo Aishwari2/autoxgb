@@ -178,6 +178,9 @@ package and the command stay `autoxgb`.
   source-map-js). Code is reformatted for black 26's stable style.
 
 ### Fixed
+- `HolidayCalendar(include_custom=False)` never adds the `is_custom_event`
+  column, even after custom events are added, so feature columns no longer
+  depend on calendar state (#263).
 - `NotificationService` retraining methods annotate metric values as `Optional[float]`, matching the None values they accept (#386).
 - AutoTemporalFeatures adds hour and minute features for multiple-unit intraday frequencies such as "15min" and "4h" (#363).
 - `SeasonalityDetector.detect()` now includes the backward-compatible `"periods": []` key when no seasonality is found (#364).
