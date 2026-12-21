@@ -96,7 +96,7 @@ Or open it in Jupyter or VS Code with the project environment as the kernel.
 
 ## Conversational assistant
 
-`ConversationalAssistant()` and Studio chat use local rules. They make no
+`ConversationalAssistant()` uses local rules by default. It makes no
 model requests, even when provider environment variables are set. To use a
 model in Python, install its optional SDK and choose a provider explicitly.
 
