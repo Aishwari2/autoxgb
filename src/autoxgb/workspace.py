@@ -11,6 +11,7 @@ with one sub-directory per trained model::
     <root>/models/<model_id>/comparison-<challenger>.json  # latest paired results
     <root>/models/<model_id>/model_card.groups.md  # optional aggregate holdout section
     <root>/models/<model_id>/model_card.md  # written by ``model_card()``
+    <root>/models/<model_id>/model_card.json  # machine-readable companion
 
 Models are only ever loaded from inside the workspace (by id), never from an
 arbitrary path, because loading a pickle executes code.
@@ -18,6 +19,7 @@ arbitrary path, because loading a pickle executes code.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -617,10 +619,16 @@ class Workspace:
         intended_use: list[str] | None = None,
         limitations: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Generate (and save) a Markdown model card from the stored training record."""
-        text = self._render_model_card(model_id, intended_use, limitations)
+        """Generate and save Markdown and JSON cards from the stored training record."""
         path = self._model_dir(model_id) / "model_card.md"
-        path.write_text(text)
+        text = self._render_model_card(
+            model_id,
+            intended_use,
+            limitations,
+            json_path=path.with_suffix(".json"),
+            standalone_development=self.governed_experiment(model_id) is not None,
+        )
+        path.write_text(text, encoding="utf-8")
         return {"model_id": model_id, "path": str(path), "markdown": text}
 
     def _render_model_card(
@@ -630,6 +638,9 @@ class Workspace:
         limitations: list[str] | None,
         *,
         development_note: str | None = None,
+        json_path: Path | None = None,
+        governance: dict[str, Any] | None = None,
+        standalone_development: bool = False,
     ) -> str:
         """Render without overwriting the standalone card when an experiment calls us."""
         from autoxgb.reporting.model_card import ModelCardGenerator
@@ -642,6 +653,12 @@ class Workspace:
             model_type="XGBoost (AutoXGBoost)",
             task_type=meta["task"],
         )
+        card.target = meta["target"]
+        card.template = meta.get("template")
+        model_path = self._model_dir(model_id) / "model.pkl"
+        if model_path.exists():
+            with model_path.open("rb") as model_file:
+                card.model_sha256 = hashlib.file_digest(model_file, "sha256").hexdigest()
         card.add_training_details(
             n_samples=meta["n_rows"],
             training_duration=meta.get("training_seconds"),
@@ -733,13 +750,27 @@ class Workspace:
                 )
             return text
 
+        def write_json(path: Path, evidence: dict[str, Any] | None = None) -> None:
+            path.write_text(
+                json.dumps(_jsonable(card.to_dict(evidence)), indent=2, allow_nan=False) + "\n",
+                encoding="utf-8",
+            )
+
         if development_note:
-            # A governed run also produces a standalone card in the model directory.
+            # Preserve the legacy standalone Markdown wording for governed models.
             path = self._model_dir(model_id) / "model_card.md"
             if not path.exists():
-                path.write_text(render())
-            card.development_note = development_note
-        return render()
+                path.write_text(render(), encoding="utf-8")
+                card.development_note = development_note
+                write_json(path.with_suffix(".json"))
+        card.development_note = development_note
+        text = render()
+        if json_path is not None:
+            if standalone_development:
+                # Label the JSON evidence accurately without changing legacy Markdown.
+                card.development_note = "Development results only; not the out-of-time holdout."
+            write_json(json_path, governance)
+        return text
 
 
 def scoring_guard_for_file(
