@@ -76,11 +76,20 @@ def list_experiments(
     for path in sorted(root.glob("*/experiment.json"), reverse=True):
         spec = json.loads(path.read_text(encoding="utf-8"))
         if include_status:
-            counts = ExperimentLedger(path.with_name("ledger.jsonl")).counts()
+            ledger = ExperimentLedger(path.with_name("ledger.jsonl"))
+            try:
+                entries = ledger.entries()
+                counts = ledger.counts(entries)
+                ledger_intact = bool(entries) and not ledger.verify(entries)
+            except (json.JSONDecodeError, KeyError, OSError):
+                entries = []
+                counts = {}
+                ledger_intact = False
+
             state = None
             if spec.get("holdout"):
                 state = "unsealed" if counts.get("holdout_unsealed") else "sealed"
-            spec.update(holdout_state=state, **_fit_counts(counts))
+            spec.update(holdout_state=state, ledger_intact=ledger_intact, **_fit_counts(counts))
         out.append(spec)
     return out
 

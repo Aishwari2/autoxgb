@@ -221,7 +221,11 @@ def test_check_leakage_copies_counters_and_missing_time():
     report = check_leakage(df, "default", time_column="application_date")
     codes = {(f.column, f.code, f.severity) for f in report.findings}
     assert ("default_copy", "target_copy", "error") in codes
-    assert ("default_copy", "outcome_name", "warning") not in codes  # copy short-circuits
+    assert (
+        "default_copy",
+        "outcome_name",
+        "warning",
+    ) not in codes  # copy short-circuits
     assert ("row_number", "time_proxy", "warning") in codes
 
     no_time = check_leakage(df.drop(columns=["default_copy"]), "default")
@@ -468,6 +472,32 @@ def test_trial_score_summary_ignores_legacy_and_incomplete_trials(tmp_path: Path
     json.dumps(report, allow_nan=False)
 
 
+def test_list_experiments_ledger_intact(tmp_path: Path, credit_csv: Path):
+    ws = Workspace(tmp_path / "ws")
+
+    # 1. Fresh experiment with intact ledger
+    exp1 = GovernedExperiment.start(credit_csv, "default", workspace=ws)
+    listing1 = {e["experiment_id"]: e for e in list_experiments(ws, include_status=True)}
+    assert listing1[exp1.experiment_id]["ledger_intact"] is True
+
+    # 2. Tampered ledger (edit one line in ledger.jsonl)
+    ledger_path = exp1.ledger.path
+    text = ledger_path.read_text(encoding="utf-8")
+    lines = text.strip().splitlines()
+    entry = json.loads(lines[0])
+    entry["event"] = "tampered_event"
+    lines[0] = json.dumps(entry)
+    ledger_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    listing2 = {e["experiment_id"]: e for e in list_experiments(ws, include_status=True)}
+    assert listing2[exp1.experiment_id]["ledger_intact"] is False
+
+    # 3. Experiment with no ledger at all (ledger.jsonl missing)
+    ledger_path.unlink()
+    listing3 = {e["experiment_id"]: e for e in list_experiments(ws, include_status=True)}
+    assert listing3[exp1.experiment_id]["ledger_intact"] is False
+
+
 def test_governed_card_distinguishes_development_from_holdout(tmp_path: Path, credit_csv: Path):
     ws = Workspace(tmp_path / "ws")
     exp = GovernedExperiment.start(
@@ -559,7 +589,11 @@ def test_governed_groups_only_use_the_selected_models_unsealed_rows(tmp_path: Pa
     frame.to_csv(path, index=False)
     ws = Workspace(tmp_path / "ws")
     exp = GovernedExperiment.start(
-        path, "default", time_column="application_date", holdout_start="2019-12-01", workspace=ws
+        path,
+        "default",
+        time_column="application_date",
+        holdout_start="2019-12-01",
+        workspace=ws,
     )
     groups = ["region"]
     # A proxy reserved for evaluation must not excuse a leak in an actual feature.
@@ -613,7 +647,12 @@ def test_governed_group_options_require_valid_columns_and_a_window(
         holdout_start="2019-12-01",
         workspace=ws,
     )
-    for columns in [["default"], ["application_date"], ["missing"], ["region", "region"]]:
+    for columns in [
+        ["default"],
+        ["application_date"],
+        ["missing"],
+        ["region", "region"],
+    ]:
         with pytest.raises(GovernanceError, match="evaluation_only_columns"):
             exp.fit(evaluation_only_columns=columns)
     for size in (1, True, 2.5):
