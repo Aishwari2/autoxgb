@@ -1379,6 +1379,9 @@ class AutoXGBTrainer:
         else:
             raise ValueError("format must be 'pickle' or 'native'")
         self.saved_format_ = format
+        from autoxgb.artefact import create_artefact
+
+        create_artefact(path, self.manifest, native=format == "native")
 
     @classmethod
     def load(
