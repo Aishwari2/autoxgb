@@ -6,6 +6,7 @@ import pytest
 
 from autoxgb.validation.evaluator import ModelEvaluator, calibration_report, gains_table
 
+
 def test_evaluator_classification_metrics():
     """Test classification metrics calculation."""
     y_true = np.array([0, 1, 1, 0, 1, 0, 1, 0])
@@ -153,6 +154,7 @@ def test_evaluator_generate_report():
     assert "Accuracy" in report
     assert "Precision" in report
     assert "F1 Score" in report
+
 
 def test_evaluator_multiclass_classification():
     """Test multiclass classification metrics."""
