@@ -11,7 +11,9 @@ First public release. The PyPI distribution is `autoxgboost`; the import
 package and the command stay `autoxgb`.
 
 ### Migrations
+
 <!-- For each schema change list the version transition, affected data and upgrade notes. -->
+
 - Studio schema 0 → 1 converts managed dataset and model paths to paths relative
   to the data directory on start-up. [Back up before upgrading](docs/upgrading.md).
 
@@ -19,9 +21,11 @@ package and the command stay `autoxgb`.
   experiments as interrupted. Stop the old server before upgrading.
 
 ### Removed
+
 - Unused Studio chat endpoint `/api/chat` and WebSocket endpoint `/ws` (#14).
 
 ### Added
+
 - `calibration_report` returns expected and maximum calibration error (`ece`, `mce`), and the model card shows them next to the Brier score (#379).
 - Write canonical model artefact manifests and add read-only `autoxgb verify-artefact` (#373).
 - Write versioned JSON model cards alongside Markdown reports, including validation evidence and model/data hashes (#374).
@@ -161,6 +165,7 @@ package and the command stay `autoxgb`.
   Actions and npm, and screenshots.
 
 ### Security
+
 - **The Studio API accepted cross-site requests from any web page** (#11). It sent
   `Access-Control-Allow-Origin: *` with credentials allowed, so any site open in the
   user's browser could list, download, upload and delete Studio data while `autoxgb serve`
@@ -178,8 +183,13 @@ package and the command stay `autoxgb`.
   source-map-js). Code is reformatted for black 26's stable style.
 
 ### Fixed
+<<<<<<< HEAD
 - `OutOfTimeWindow` rejects an empty, `None` or unparseable `start` or `end` with `GovernanceError(code="INVALID_HOLDOUT_WINDOW")` instead of treating it as `NaT` (#408).
 - `ModelEvaluator` raises `ValueError` naming the value when `task` is not `"classification"`, `"regression"` or `"auto"`, instead of scoring a typo such as `"clasification"` as regression (#409).
+=======
+
+- Convert `y_true` with `np.asarray` in `ModelEvaluator._detect_task()` so `evaluate()` accepts plain Python lists when `task="auto"` (#410).
+>>>>>>> 7653d54 (fix(evaluator): accept list inputs when task='auto' (#410))
 - `SeasonalityDetector` rejects a `significance_level` outside (0, 1) when it is created, and its docstring says the value is not used by detection (#392).
 - `SchemaValidator.infer_schema` records allowed values for pandas `string` columns, so `validate` reports unseen categories whatever the text dtype (#399).
 - `TemporalMetrics.calculate_all` raises `ValueError` when only one interval bound is given, instead of silently leaving out `interval_coverage` (#394).
@@ -412,6 +422,7 @@ package and the command stay `autoxgb`.
 - `HolidayCalendar._days_since_last_holiday` now measures from the most recent past holiday instead of the earliest one, so `days_since_last_holiday` is correct for calendars with several holidays (#162).
 
 ### Changed
+
 - Upgrade xgboost, scikit-learn, numpy, typer, scipy and related minor releases; fix the type errors they exposed (#305).
 - Categorical PSI in `DriftDetector` documents its 0.10 and 0.25 bands and is
   pinned by a worked-example test (#29).
@@ -429,6 +440,7 @@ package and the command stay `autoxgb`.
 - The ruff configuration now targets py312 and lints `E,F,W,B`. `src` and `tests` pass.
 
 ### Removed
+
 - Studio Chat and Pipelines views. Every call they made went to endpoints that were never
   implemented. Use the MCP server for conversational use; the Python `autoxgb.pipelines`
   module and the read-only `/api/pipelines` endpoints remain.
