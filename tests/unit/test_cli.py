@@ -250,7 +250,7 @@ def test_forecast_rejects_non_positive_horizon_and_steps(tmp_path, monkeypatch, 
     )
     assert result.exit_code == 2
 
-    
+
 def test_train_accepts_uppercase_csv_suffix(tmp_path):
     dataset = tmp_path / "DATA.CSV"
     dataset.write_text("feature,target\n1,0\n2,1\n", encoding="utf-8")
