@@ -249,3 +249,72 @@ def test_forecast_rejects_non_positive_horizon_and_steps(tmp_path, monkeypatch, 
         app, ["forecast", str(data), "date", "sales", flag, str(value)]
     )
     assert result.exit_code == 2
+
+    
+def test_train_accepts_uppercase_csv_suffix(tmp_path):
+    dataset = tmp_path / "DATA.CSV"
+    dataset.write_text("feature,target\n1,0\n2,1\n", encoding="utf-8")
+    result = runner.invoke(
+        app,
+        ["train", str(dataset), "missing_target", "--output", str(tmp_path / "output")],
+    )
+    assert result.exit_code == 1, result.output
+    assert "Target column 'missing_target' not found" in result.output
+    assert "Unsupported file format" not in result.output
+
+
+def test_forecast_accepts_uppercase_csv_suffix(tmp_path, monkeypatch):
+    import datetime
+
+    monkeypatch.chdir(tmp_path)
+    dataset = tmp_path / "SALES.CSV"
+    rows = "".join(
+        f"{datetime.date(2025, 1, 1) + datetime.timedelta(days=i)},{i % 10}\n" for i in range(60)
+    )
+    dataset.write_text("date,target\n" + rows, encoding="utf-8")
+    result = runner.invoke(
+        app,
+        ["forecast", str(dataset), "date", "target", "--horizon", "3", "--json"],
+    )
+    assert result.exit_code == 0, (result.output, result.exception)
+    payload = _strict_json(result.stdout)
+    assert payload["steps"] == 3
+
+
+def test_forecast_accepts_pq_parquet_suffix(tmp_path, monkeypatch):
+    import pandas as pd
+
+    dataset = tmp_path / "sales.pq"
+    dataset.write_bytes(b"read_parquet is monkeypatched so the bytes are not parsed")
+    frame = pd.DataFrame(
+        {
+            "date": pd.date_range("2025-01-01", periods=60, freq="D"),
+            "target": [float(i % 10) for i in range(60)],
+        }
+    )
+
+    def fake_read_parquet(path, *args, **kwargs):
+        assert Path(path) == dataset
+        return frame
+
+    monkeypatch.setattr(pd, "read_parquet", fake_read_parquet)
+    result = runner.invoke(
+        app,
+        [
+            "forecast",
+            str(dataset),
+            "date",
+            "target",
+            "--horizon",
+            "3",
+            "--output-dir",
+            str(tmp_path / "forecast"),
+            "--json",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    projected = _strict_json(result.stdout)
+    assert projected["steps"] == 3
+    assert Path(projected["forecast_path"]).is_file()
+

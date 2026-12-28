@@ -55,6 +55,12 @@ class WorkspaceError(ValueError):
     """Raised for user-facing errors (bad path, unknown model, bad column)."""
 
 
+def _require_positive_int(name: str, value: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 1:
+        raise WorkspaceError(f"{name} must be an integer >= 1")
+    return int(value)
+
+
 def _jsonable(value: Any) -> Any:
     """Convert numpy / pandas scalars and NaN into plain JSON values."""
     if isinstance(value, dict):
@@ -120,6 +126,8 @@ class Workspace:
         df = self.load_data(path)
         if target is not None and target not in df.columns:
             raise WorkspaceError(f"Target column {target!r} not found; columns: {list(df.columns)}")
+        if df.empty:
+            raise WorkspaceError(f"Dataset {path} has no rows or no columns; nothing to profile")
         diag = DatasetDiagnostics(df, target_column=target).analyze()
 
         columns = []
@@ -152,7 +160,7 @@ class Workspace:
         }
         if target is not None:
             y = df[target]
-            if y.nunique() <= 20:
+            if not pd.api.types.is_numeric_dtype(y) or y.nunique() <= 20:
                 counts = y.value_counts(normalize=True).sort_index()
                 out["target"] = {
                     "name": target,
@@ -463,19 +471,28 @@ class Workspace:
             return Classifier(self.load_trainer(model_id), partial(self._features_for, meta))
 
         frame = self.load_data(path)
+        model_ids = dict.fromkeys([champion, challenger])
         records = [
             self._scoring_guard(model_id, frame, labelled=True, source="compare_models")
-            for model_id in dict.fromkeys([champion, challenger])
+            for model_id in model_ids
         ]
+        benchmark = self.load_data(benchmark_train) if benchmark_train is not None else None
+        if benchmark is not None:
+            # Fitting the logistic benchmark also consumes labels. Apply both
+            # models' seals before any predictions or fitting take place.
+            records.extend(
+                self._scoring_guard(
+                    model_id, benchmark, labelled=True, source="compare_models_benchmark_train"
+                )
+                for model_id in model_ids
+            )
         report = compare_models(
             classifier(champion),
             classifier(challenger),
             frame,
             target=target,
             time_column=time_column,
-            benchmark_train=(
-                self.load_data(benchmark_train) if benchmark_train is not None else None
-            ),
+            benchmark_train=benchmark,
         )
         self._save_evidence(
             champion,
@@ -514,34 +531,41 @@ class Workspace:
         data_path: str | Path | None = None,
         records: list[dict[str, Any]] | None = None,
         max_rows: int = 100,
+        id_columns: list[str] | None = None,
     ) -> dict[str, Any]:
+        """Predict for a file or inline records.
+
+        With ``id_columns``, ``records`` in the result pairs each returned prediction
+        with those columns of its input row.
+        """
+        max_rows = _require_positive_int("max_rows", max_rows)
         meta = self.get_model(model_id)
         if (data_path is None) == (records is None):
             raise WorkspaceError("Provide exactly one of data_path or records")
         df = self.load_data(data_path) if data_path is not None else pd.DataFrame(records)
+        ids = None
+        if id_columns:
+            source = self.resolve_data_path(data_path) if data_path is not None else None
+            ids = read_id_columns(df, id_columns, source)
         record = self._scoring_guard(model_id, df, labelled=False, source="predict")
         X = self._features_for(meta, df)
         trainer = self.load_trainer(model_id)
-        proba = None
-        if point := trainer.validation_info.get("operating_point"):
-            proba = trainer.predict_proba(X)
-            assert trainer.classes_ is not None
-            flagged = proba[:, 1].astype(float) >= point["threshold"]
-            preds = trainer.classes_[flagged.astype(int)]
-        else:
-            preds = trainer.predict(X)
+        preds, proba = predict_with_probabilities(trainer, X)
         out: dict[str, Any] = {
             "model_id": model_id,
             "n_rows": int(len(X)),
             "truncated": bool(len(X) > max_rows),
             "predictions": _jsonable(list(preds[:max_rows])),
         }
-        if trainer.task == "classification":
-            if proba is None:
-                proba = trainer.predict_proba(X)
+        if proba is not None:
             assert trainer.classes_ is not None  # set for classification by fit()
+            proba = np.round(proba[:max_rows], 6)
             out["classes"] = _jsonable(list(trainer.classes_))
-            out["probabilities"] = _jsonable(np.round(proba[:max_rows], 6))
+            out["probabilities"] = _jsonable(proba)
+        if ids is not None:
+            keyed = keyed_predictions(trainer, ids.head(max_rows), preds[:max_rows], proba)
+            keyed = keyed.astype(object).where(keyed.notna(), None)
+            out["records"] = _jsonable(keyed.to_dict("records"))
         record()
         return out
 
@@ -554,6 +578,7 @@ class Workspace:
         n_samples: int = 500,
     ) -> dict[str, Any]:
         """Global SHAP importance (mean |SHAP|), optionally a single-row breakdown."""
+        top_k = _require_positive_int("top_k", top_k)
         meta = self.get_model(model_id)
         if data_path is None:
             if row_index is not None:
@@ -806,6 +831,63 @@ def scoring_guard_for_file(
     if not (folder / "meta.json").exists():
         return _nothing_to_record
     return Workspace(root)._scoring_guard(folder.name, frame, labelled=labelled, source=source)
+
+
+def predict_with_probabilities(
+    trainer: AutoXGBTrainer, X: pd.DataFrame
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """Predictions, and class probabilities for a classifier.
+
+    A model with an operating point is cut at its own threshold instead of 0.5.
+    """
+    if trainer.task != "classification":
+        return trainer.predict(X), None
+    proba = trainer.predict_proba(X)
+    if point := trainer.validation_info.get("operating_point"):
+        assert trainer.classes_ is not None
+        flagged = proba[:, 1].astype(float) >= point["threshold"]
+        return trainer.classes_[flagged.astype(int)], proba
+    return trainer.predict(X), proba
+
+
+def read_id_columns(
+    frame: pd.DataFrame, id_columns: list[str], path: Path | None = None
+) -> pd.DataFrame:
+    """Return the id columns of ``frame`` with the values they have in ``path``.
+
+    Reading a CSV can change an id: ``00123`` becomes 123 and ``NA`` becomes missing.
+    Such a column is returned as the text in the file.
+    """
+    missing = [c for c in id_columns if c not in frame.columns]
+    if missing:
+        raise WorkspaceError(f"Id columns not found: {missing}; columns: {list(frame.columns)}")
+    if len(set(id_columns)) != len(id_columns):
+        raise WorkspaceError(f"Id columns are repeated: {id_columns}")
+    ids = frame[id_columns].reset_index(drop=True)
+    if path is not None and path.suffix.lower() == ".csv":
+        text = pd.read_csv(path, usecols=id_columns, dtype=str, keep_default_na=False)
+        for column in id_columns:
+            if not (ids[column].astype(str) == text[column]).all():
+                ids[column] = text[column]
+    return ids
+
+
+def keyed_predictions(
+    trainer: AutoXGBTrainer,
+    ids: pd.DataFrame,
+    predictions: np.ndarray,
+    probabilities: np.ndarray | None,
+) -> pd.DataFrame:
+    """One row per prediction: the id columns, ``prediction`` and ``probability_<class>``."""
+    scores: dict[str, Any] = {"prediction": predictions}
+    if probabilities is not None:
+        assert trainer.classes_ is not None
+        for i, label in enumerate(trainer.classes_):
+            scores[f"probability_{label}"] = probabilities[:, i]
+    clash = [c for c in ids.columns if c in scores or c == "model_sha256"]
+    if clash:
+        raise WorkspaceError(f"Id columns have the same name as an output column: {clash}")
+    return pd.concat([ids, pd.DataFrame(scores, index=ids.index)], axis=1)
 
 
 def _get_template(name: str):

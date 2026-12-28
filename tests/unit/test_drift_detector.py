@@ -1,5 +1,7 @@
 """Unit tests for DriftDetector."""
 
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -368,6 +370,27 @@ def test_generate_report(sample_data):
     assert "Overall Drift" in report
 
 
+@pytest.fixture
+def integer_feature_drift():
+    values = np.arange(100)
+    detector = DriftDetector(pd.DataFrame({0: values, 1: values, 2: values}))
+    detector.detect_drift(pd.DataFrame({0: values + 100}))
+    return detector
+
+
+def test_drift_summary_with_integer_feature_names(integer_feature_drift):
+    summary = integer_feature_drift.get_drift_summary()
+
+    assert summary["drifted_features"].tolist() == ["0, 1, 2"]
+
+
+def test_drift_report_with_integer_feature_names(integer_feature_drift):
+    report = integer_feature_drift.generate_report()
+
+    assert "- **0** (numerical)" in report
+    assert "### Missing Features\n\n- 1, 2\n" in report
+
+
 def test_save_report(sample_data, tmp_path):
     """Test saving drift report to file."""
     detector = DriftDetector(baseline_data=sample_data)
@@ -583,3 +606,29 @@ def test_boolean_column_without_change_reports_no_drift():
 
     report = detector.detect_drift(pd.DataFrame({"is_member": [False] * 100}))
     assert report["drifted_features"] == []
+
+
+@pytest.mark.parametrize("numerical_method", ["ks", "wasserstein"])
+@pytest.mark.parametrize("categorical_method", ["chi2", "psi"])
+@pytest.mark.parametrize("drifted", [False, True])
+def test_feature_drift_flags_are_plain_python_bool_and_json_serializable(
+    sample_data, numerical_method, categorical_method, drifted
+):
+    """Per-feature drift_detected flags must be plain bool so results serialize to JSON (#470)."""
+    detector = DriftDetector(
+        baseline_data=sample_data,
+        numerical_method=numerical_method,
+        categorical_method=categorical_method,
+    )
+
+    new_data = sample_data.copy()
+    if drifted:
+        new_data["numerical_1"] = new_data["numerical_1"] + 5
+        new_data["categorical_1"] = "A"
+
+    result = detector.detect_drift(new_data=new_data)
+
+    for col, entry in result["feature_drift"].items():
+        assert type(entry["drift_detected"]) is bool, col
+    serialized = json.dumps(result["feature_drift"])
+    assert json.loads(serialized) == result["feature_drift"]

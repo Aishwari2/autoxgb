@@ -409,6 +409,11 @@ class TestTemporalMetrics:
         # Should return 0 or handle gracefully
         assert smape == 0.0
 
+    def test_smape_counts_zero_zero_rows_as_zero_error(self):
+        """Test SMAPE keeps zero/zero rows in the mean with zero error."""
+        assert TemporalMetrics.smape([0, 0, 0, 10], [0, 0, 0, 0]) == 50.0
+        assert TemporalMetrics.smape([0, 0, 0, 0], [0, 0, 0, 0]) == 0.0
+
     def test_mase_with_constant_training_data(self):
         """Test MASE with constant training data."""
         y_true = np.array([11.0, 12.0, 13.0])
@@ -456,7 +461,7 @@ class TestTemporalMetricsListInputs:
     y_train = [80.0, 90.0, 100.0, 110.0]
 
     def test_mape_list_input(self):
-        assert TemporalMetrics.mape(self.y_true, self.y_pred) == pytest.approx(100 * (0.1 / 3))
+        assert TemporalMetrics.mape(self.y_true, self.y_pred) == pytest.approx(0.1 / 3)
 
     @pytest.mark.parametrize(
         "metric",
@@ -491,7 +496,7 @@ class TestTemporalMetricsListInputs:
             lower_bound=[90.0, 190.0, 390.0],
             upper_bound=[120.0, 210.0, 410.0],
         )
-        assert result["mape"] == pytest.approx(100 * (0.1 / 3))
+        assert result["mape"] == pytest.approx(0.1 / 3)
         assert result["interval_coverage"] == 100.0
 
     @pytest.mark.parametrize(
