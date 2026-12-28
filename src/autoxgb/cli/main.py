@@ -833,7 +833,7 @@ def explain(
     output_dir: Path = typer.Option(
         Path("./explanations"), "--output", "-o", help="Output directory for SHAP reports"
     ),
-    n_samples: int = typer.Option(100, help="Number of samples for SHAP analysis"),
+    n_samples: int = typer.Option(100, min=1, help="Number of samples for SHAP analysis"),
     allow_unsigned: bool = typer.Option(
         False, "--allow-unsigned", help="Allow a trusted legacy model without a signature."
     ),
@@ -923,7 +923,7 @@ def explain(
 
     console.print("\n[bold]🎯 Top 10 Most Important Features:[/bold]")
     for idx, row in importance_df.head(10).iterrows():
-        console.print(f"  {idx+1}. {row['feature']}: {row['importance']:.6f}")  # type: ignore[operator]  # pandas-stubs: index label is Hashable (RangeIndex here)
+        console.print(f"  {idx + 1}. {row['feature']}: {row['importance']:.6f}")  # type: ignore[operator]  # pandas-stubs: index label is Hashable (RangeIndex here)
 
     # Generate comprehensive report
     console.print("\n[yellow]⚙[/yellow]  Generating SHAP visualizations and reports...")
@@ -1081,11 +1081,13 @@ def forecast(
     data_path: Path = typer.Argument(..., help="Path to training data (CSV/Parquet)"),
     timestamp_col: str = typer.Argument(..., help="Timestamp column name"),
     target: str = typer.Argument(..., help="Target column name"),
-    horizon: int = typer.Option(7, help="Forecast horizon (steps ahead)"),
+    horizon: int = typer.Option(7, min=1, help="Forecast horizon (steps ahead)"),
     frequency: str = typer.Option(
         "D", help="Data frequency (D=daily, H=hourly, W=weekly, M=monthly)"
     ),
-    steps: int = typer.Option(None, help="Number of steps to forecast (default: same as horizon)"),
+    steps: int = typer.Option(
+        None, min=1, help="Number of steps to forecast (default: same as horizon)"
+    ),
     output_dir: Path = typer.Option(Path("./forecasts"), help="Output directory for forecasts"),
     json_output: bool = typer.Option(False, "--json", help="Emit one JSON result to stdout"),
 ) -> dict[str, Any] | None:

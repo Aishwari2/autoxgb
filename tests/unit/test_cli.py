@@ -217,6 +217,36 @@ def test_json_result_normalizes_nonfinite_metrics_and_keeps_warnings_off_stdout(
     assert capture.err == "progress\n"
 
 
+@pytest.mark.parametrize("n_samples", [0, -1])
+def test_explain_rejects_non_positive_n_samples(tmp_path, n_samples):
+    model = tmp_path / "model.pkl"
+    data = tmp_path / "data.csv"
+    model.write_bytes(b"")
+    data.write_text("x,y\n1,2\n")
+
+    result = runner.invoke(app, ["explain", str(model), str(data), "--n-samples", str(n_samples)])
+    assert result.exit_code == 2
+
+
+@pytest.mark.parametrize(
+    "flag,value",
+    [("--horizon", 0), ("--horizon", -1), ("--steps", 0), ("--steps", -3)],
+)
+def test_forecast_rejects_non_positive_horizon_and_steps(tmp_path, monkeypatch, flag, value):
+    from autoxgb import AutoXGBTrainer
+
+    def fail_if_called(*args, **kwargs):
+        raise AssertionError("fit_temporal should not be called for invalid options")
+
+    monkeypatch.setattr(AutoXGBTrainer, "fit_temporal", fail_if_called)
+
+    data = tmp_path / "sales.csv"
+    data.write_text("date,sales\n2026-01-01,10\n2026-01-02,12\n")
+
+    result = runner.invoke(app, ["forecast", str(data), "date", "sales", flag, str(value)])
+    assert result.exit_code == 2
+
+
 def test_train_accepts_uppercase_csv_suffix(tmp_path):
     dataset = tmp_path / "DATA.CSV"
     dataset.write_text("feature,target\n1,0\n2,1\n", encoding="utf-8")
