@@ -224,9 +224,7 @@ def test_explain_rejects_non_positive_n_samples(tmp_path, n_samples):
     model.write_bytes(b"")
     data.write_text("x,y\n1,2\n")
 
-    result = runner.invoke(
-        app, ["explain", str(model), str(data), "--n-samples", str(n_samples)]
-    )
+    result = runner.invoke(app, ["explain", str(model), str(data), "--n-samples", str(n_samples)])
     assert result.exit_code == 2
 
 
@@ -245,9 +243,7 @@ def test_forecast_rejects_non_positive_horizon_and_steps(tmp_path, monkeypatch, 
     data = tmp_path / "sales.csv"
     data.write_text("date,sales\n2026-01-01,10\n2026-01-02,12\n")
 
-    result = runner.invoke(
-        app, ["forecast", str(data), "date", "sales", flag, str(value)]
-    )
+    result = runner.invoke(app, ["forecast", str(data), "date", "sales", flag, str(value)])
     assert result.exit_code == 2
 
 
@@ -317,4 +313,3 @@ def test_forecast_accepts_pq_parquet_suffix(tmp_path, monkeypatch):
     projected = _strict_json(result.stdout)
     assert projected["steps"] == 3
     assert Path(projected["forecast_path"]).is_file()
-

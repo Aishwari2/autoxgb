@@ -923,7 +923,7 @@ def explain(
 
     console.print("\n[bold]🎯 Top 10 Most Important Features:[/bold]")
     for idx, row in importance_df.head(10).iterrows():
-        console.print(f"  {idx+1}. {row['feature']}: {row['importance']:.6f}")  # type: ignore[operator]  # pandas-stubs: index label is Hashable (RangeIndex here)
+        console.print(f"  {idx + 1}. {row['feature']}: {row['importance']:.6f}")  # type: ignore[operator]  # pandas-stubs: index label is Hashable (RangeIndex here)
 
     # Generate comprehensive report
     console.print("\n[yellow]⚙[/yellow]  Generating SHAP visualizations and reports...")
@@ -1085,7 +1085,9 @@ def forecast(
     frequency: str = typer.Option(
         "D", help="Data frequency (D=daily, H=hourly, W=weekly, M=monthly)"
     ),
-    steps: int = typer.Option(None, min=1, help="Number of steps to forecast (default: same as horizon)"),
+    steps: int = typer.Option(
+        None, min=1, help="Number of steps to forecast (default: same as horizon)"
+    ),
     output_dir: Path = typer.Option(Path("./forecasts"), help="Output directory for forecasts"),
     json_output: bool = typer.Option(False, "--json", help="Emit one JSON result to stdout"),
 ) -> dict[str, Any] | None:
