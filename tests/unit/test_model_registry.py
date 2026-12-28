@@ -20,6 +20,10 @@ from autoxgb.mlops import ModelRegistry
         ("count", {"count": np.uint64(5)}, {"count": np.uint64(2)}, -3, -60.0),
         ("loss", {"loss": np.float32(0.5)}, {"loss": np.float32(0.25)}, -0.25, -50.0),
         ("score", {"score": np.int64(3)}, {"score": np.int64(5)}, 2, pytest.approx(200 / 3)),
+        ("r2_up", {"r2_up": -2.0}, {"r2_up": -1.0}, 1.0, 50.0),
+        ("r2", {"r2": -0.5}, {"r2": 0.1}, pytest.approx(0.6), pytest.approx(120.0)),
+        ("r2", {"r2": 0.1}, {"r2": -0.5}, pytest.approx(-0.6), pytest.approx(-600.0)),
+        ("r2_down", {"r2_down": -1.0}, {"r2_down": -2.0}, -1.0, -100.0),
     ],
 )
 def test_compare_models(tmp_path, metric, metrics1, metrics2, diff, pct_change):
